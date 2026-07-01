@@ -1,0 +1,40 @@
+# ============================================================
+# Citadelle — Redis Role
+# Installs Redis with Sentinel for high availability.
+# ============================================================
+
+- name: Install Redis
+  apt:
+    name:
+      - redis-server
+      - redis-sentinel
+    state: present
+
+- name: Allow Redis through firewall
+  ufw:
+    rule: allow
+    port: "6379"
+    proto: tcp
+    from_ip: "{{ item }}"
+  loop: "{{ groups['app'] | map('extract', hostvars, 'ansible_host') | list + groups['worker'] | map('extract', hostvars, 'ansible_host') | list }}"
+
+- name: Configure Redis
+  template:
+    src: redis.conf.j2
+    dest: /etc/redis/redis.conf
+    owner: redis
+    group: redis
+    mode: "0640"
+  notify: restart redis
+
+- name: Ensure Redis is running
+  service:
+    name: redis-server
+    state: started
+    enabled: yes
+
+  handlers:
+    - name: restart redis
+      service:
+        name: redis-server
+        state: restarted

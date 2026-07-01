@@ -1,0 +1,43 @@
+# ============================================================
+# Citadelle — Application Role
+# Deploys the Django/Flask application behind Gunicorn.
+# ============================================================
+
+- name: Install Python and dependencies
+  apt:
+    name:
+      - python3
+      - python3-pip
+      - python3-venv
+      - supervisor
+    state: present
+
+- name: Create application directory
+  file:
+    path: /var/www/mwendasoft
+    state: directory
+    owner: mwendasoft
+    group: mwendasoft
+
+- name: Create virtual environment
+  pip:
+    requirements: /var/www/mwendasoft/requirements.txt
+    virtualenv: /var/www/mwendasoft/venv
+    virtualenv_command: python3 -m venv
+
+- name: Configure Gunicorn service
+  template:
+    src: gunicorn.service.j2
+    dest: /etc/supervisor/conf.d/mwendasoft.conf
+  notify: restart app
+
+- name: Start application
+  supervisorctl:
+    name: mwendasoft
+    state: started
+
+  handlers:
+    - name: restart app
+      supervisorctl:
+        name: mwendasoft
+        state: restarted

@@ -1,0 +1,27 @@
+# ============================================================
+# Citadelle — Backup Role
+# Automated PostgreSQL dumps every 6 hours.
+# ============================================================
+
+- name: Create backup directory
+  file:
+    path: /backups/postgresql
+    state: directory
+    owner: postgres
+    group: postgres
+
+- name: Install backup script
+  template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/mwendasoft-backup.sh
+    owner: postgres
+    group: postgres
+    mode: "0755"
+
+- name: Schedule backup cron job
+  cron:
+    name: "Mwendasoft PostgreSQL backup"
+    job: "/usr/local/bin/mwendasoft-backup.sh"
+    user: postgres
+    minute: "0"
+    hour: "*/6"

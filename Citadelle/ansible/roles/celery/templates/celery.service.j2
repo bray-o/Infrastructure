@@ -1,0 +1,8 @@
+[program:mwendasoft-celery]
+command=/var/www/mwendasoft/venv/bin/celery -A mwendasoft worker --loglevel=info --concurrency={{ celery_concurrency | default(4) }} -Q default,high_priority
+directory=/var/www/mwendasoft
+user=mwendasoft
+autostart=true
+autorestart=true
+stderr_logfile=/var/log/mwendasoft/celery-error.log
+stdout_logfile=/var/log/mwendasoft/celery.log

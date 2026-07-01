@@ -1,0 +1,195 @@
+Citadelle — Infrastructure as Code for Resilient Systems
+
+A Project by Brian Ogolla Oduor
+
+---
+
+The Problem I Lived Through
+
+I've been the one who gets called when a server goes down at 2 AM. I've SSH'd into production machines with my heart pounding, trying to remember how I configured PostgreSQL six months ago. Was the max_connections setting 100 or 200? Did I enable WAL archiving on this replica or only on the primary? Where exactly did I put the SSL certificates?
+
+When you set up servers manually — typing apt-get install commands from memory, editing config files with nano, restarting services and hoping they come back — you create a unique snowflake. No two servers are exactly alike. The database server has settings you added at 3 AM during an outage and never documented. The Redis server has a memory limit you tuned during a traffic spike and forgot about. The Nginx config has a timeout value you changed while debugging and never committed to Git.
+
+This works fine until something breaks. When the database server crashes and you need to rebuild it, you discover that you can't. The knowledge of how it was configured lived in your head and in the running server — and one of those is gone, and the other is on vacation.
+
+I built Citadelle to make sure that never happens again.
+
+---
+
+What It Is
+
+Citadelle is a collection of Terraform and Ansible configurations that describe — in code, not in memory — exactly how every server in the MwendaSoft production environment should be set up. PostgreSQL with replication. Redis with Sentinel for automatic failover. Nginx as a reverse proxy and load balancer. Celery workers processing background tasks. Django application servers behind Gunicorn. Automated backups. Monitoring agents. Firewall rules.
+
+Run one command, and a complete production environment materializes. If a server dies, you don't panic and try to remember how it was configured. You run the same code again. The replacement server is identical to the one that died. If you need a staging environment, you run the same code with a different variable. Identical infrastructure, different name.
+
+The name comes from the French word for citadel — a fortified stronghold built to endure. Your infrastructure is literally the fortress protecting everything else. Everything is codified, repeatable, and defendable.
+
+---
+
+How It Works (Step by Step)
+
+Step 1: Terraform provisions the servers.
+
+Terraform talks to the cloud provider. It says "I need three servers of this size, with these security groups, in this region." It creates them. It outputs their IP addresses. This takes about two minutes. No clicking through a web dashboard. No forgetting to enable a firewall rule.
+
+Step 2: Ansible configures the servers.
+
+Ansible takes those IP addresses and connects to each server via SSH. It installs PostgreSQL on the database server with the exact configuration you defined. It installs Redis on the cache server with the memory limits you specified. It installs Nginx on the web server with the timeout values you tested. It copies configuration files from templates. It starts services. It verifies everything is running. Zero manual steps. Zero forgotten settings.
+
+Step 3: Services discover each other.
+
+PostgreSQL knows about its replicas because Ansible wrote the connection settings. Redis Sentinel knows about the master and replicas and will automatically promote a replica if the master fails. Nginx knows the backend server addresses and will stop sending traffic to dead servers. Celery workers know where the Redis broker is. Everything is wired together correctly because the code wired it.
+
+Step 4: You verify.
+
+Run the health check script. It connects to every service and confirms they're responding. PostgreSQL accepts connections and returns expected data. Redis responds to PING. Nginx returns 200 OK on the health endpoint. Celery workers are processing tasks. Backups are running. Everything is green.
+
+Step 5: You sleep better.
+
+If something breaks, you don't debug a unique snowflake server that was hand-configured two years ago by someone who left the company. You look at the code. The code tells you exactly how the server should be configured. If the server doesn't match the code, you run Ansible again and it converges to the correct state. The infrastructure knowledge belongs to the team, not to any individual.
+
+---
+
+What Infrastructure It Manages
+
+Component What It Does
+PostgreSQL cluster Primary with streaming replication to replicas. Automated failover. WAL archiving for point-in-time recovery.
+Redis with Sentinel High-availability Redis with automatic master election. No single point of failure.
+Nginx reverse proxy SSL termination, load balancing across app servers, static file serving, rate limiting.
+Celery workers Background task processing. Multiple queues for different task types. Auto-restart on failure.
+Application servers Django/Flask applications running behind Gunicorn. Environment-specific configurations.
+Firewall rules Security groups that only allow necessary traffic. Database only accessible from app servers. SSH only from bastion host.
+Automated backups PostgreSQL dumps every 6 hours. WAL archiving for continuous recovery. Backup verification.
+Monitoring agents Prometheus node exporters on every server. Metrics for CPU, memory, disk, and service health.
+
+---
+
+Tools
+
+Tool What It's For
+Terraform Provisions cloud infrastructure — servers, networks, firewalls. "Make these machines exist."
+Ansible Configures servers — installs software, writes config files, starts services. "On these machines, do these things."
+PostgreSQL The primary database. Where customer data lives.
+Redis Caching, session storage, and Celery message broker.
+Nginx The gatekeeper. SSL, load balancing, static files.
+Celery Background task processing — emails, reports, data exports.
+Python Health check scripts and custom Ansible modules.
+
+---
+
+The Project Structure
+
+```
+citadelle/
+├── README.md
+├── terraform/
+│   ├── main.tf                 # Server definitions
+│   ├── variables.tf            # Configurable variables (region, size, environment)
+│   ├── outputs.tf              # Server IPs after provisioning
+│   ├── security_groups.tf      # Firewall rules
+│   └── terraform.tfvars        # Your actual values
+├── ansible/
+│   ├── site.yml                # Main playbook — runs everything
+│   ├── inventory/
+│   │   └── hosts.yml           # Server groups
+│   ├── roles/
+│   │   ├── common/             # Base setup — updates, security, users
+│   │   │   └── tasks/main.yml
+│   │   ├── postgresql/         # PostgreSQL installation and replication
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/postgresql.conf.j2
+│   │   ├── redis/              # Redis and Sentinel setup
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/redis.conf.j2
+│   │   ├── nginx/              # Nginx reverse proxy
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/nginx.conf.j2
+│   │   ├── app/                # Application server
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/gunicorn.service.j2
+│   │   ├── celery/             # Celery worker
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/celery.service.j2
+│   │   ├── backup/             # Automated backups
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/backup.sh.j2
+│   │   └── monitoring/         # Prometheus exporters
+│   │       └── tasks/main.yml
+│   └── group_vars/
+│       ├── all.yml             # Variables for all servers
+│       ├── database.yml        # PostgreSQL-specific variables
+│       └── web.yml             # Nginx and app-specific variables
+├── scripts/
+│   ├── health_check.py         # Verify all services are running
+│   └── deploy.sh               # Full deploy: Terraform + Ansible + health check
+└── docs/
+    ├── architecture.md         # System architecture diagram and explanation
+    ├── disaster-recovery.md    # How to restore from backups
+    └── adding-services.md      # How to add a new service to the infrastructure
+```
+
+---
+
+Simple Example — What the Deploy Script Does
+
+When you run:
+
+```bash
+./scripts/deploy.sh production
+```
+
+Here's what happens:
+
+```
+🏗️  Citadelle — Deploying production environment...
+
+📦 Terraform: Provisioning servers...
+   ✅ database (s-2vcpu-4gb, nyc3) — 159.89.120.45
+   ✅ app-0 (s-2vcpu-4gb, nyc3) — 159.89.120.46
+   ✅ app-1 (s-2vcpu-4gb, nyc3) — 159.89.120.47
+   ✅ redis (s-1vcpu-2gb, nyc3) — 159.89.120.48
+
+⚙️  Ansible: Configuring servers...
+   ✅ common — All servers updated and secured
+   ✅ postgresql — Primary configured, replication streaming
+   ✅ redis — Sentinel cluster active, master elected
+   ✅ nginx — Reverse proxy configured, SSL active
+   ✅ app — Gunicorn running, application deployed
+   ✅ celery — Workers processing default and high_priority queues
+   ✅ backup — Automated dumps scheduled every 6 hours
+   ✅ monitoring — Prometheus exporters active
+
+🩺 Health Check: Verifying services...
+   ✅ PostgreSQL — Accepting connections, 2 replicas in sync
+   ✅ Redis — PING successful, Sentinel monitoring 3 nodes
+   ✅ Nginx — 200 OK on health endpoint
+   ✅ Application — 200 OK, response time 45ms
+   ✅ Celery — 4 workers active, 0 failed tasks
+
+🏰 Citadelle — Production environment deployed successfully.
+```
+
+---
+
+Why I Named It Citadelle
+
+The name comes from French. A citadelle is a fortified stronghold — a castle designed to protect everything inside it from attack. It's built once, built correctly, and built to last.
+
+That's exactly what infrastructure should be. It's the fortress that protects your applications, your data, and your ability to recover from disaster. When the walls are breached — a server crashes, a drive fails, a configuration drifts — you don't rebuild from memory. You rebuild from code. The same code that built the original fortress builds its replacement. Identical. Reliable. Defendable.
+
+I considered other names. Imperium — Latin for command and authority, because infrastructure governs everything. Ordinis — Latin for order, because infrastructure as code replaces chaos with structure. AtlasForge — because infrastructure carries your applications like Atlas carries the world. But Citadelle won because it captures both the strength and the permanence of what infrastructure should be.
+
+A citadel isn't just a building. It's a statement: this will stand. This will endure. This will protect what matters.
+
+---
+
+Why This Matters to Me
+
+I've rebuilt servers from memory at 2 AM. I've SSH'd into machines and discovered that someone changed a configuration setting six months ago and never told anyone. I've been the single point of failure — the only person who knew how a particular server was set up. When I was sick, when I was on vacation, when I was asleep, that knowledge was unavailable.
+
+Citadelle is how I remove myself as a bottleneck. Every configuration decision lives in Git, not in my head. Every server setup is documented in code that can be read, reviewed, and executed by anyone on the team. If I leave MwendaSoft tomorrow, the infrastructure knowledge stays. If a server dies tonight, the on-call engineer doesn't need me — they run the playbook and the replacement server is configured exactly right.
+
+This isn't just about automation. It's about institutional memory. It's about making infrastructure knowledge belong to the team, not to any individual. It's about building a fortress that outlasts the builders.
+
+---
+

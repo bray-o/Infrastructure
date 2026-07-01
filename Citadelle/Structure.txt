@@ -1,0 +1,46 @@
+citadelle/
+├── README.md
+├── terraform/
+│   ├── main.tf                 # Server definitions
+│   ├── variables.tf            # Configurable variables (region, size, environment)
+│   ├── outputs.tf              # Server IPs after provisioning
+│   ├── security_groups.tf      # Firewall rules
+│   └── terraform.tfvars        # Your actual values
+├── ansible/
+│   ├── site.yml                # Main playbook — runs everything
+│   ├── inventory/
+│   │   └── hosts.yml           # Server groups
+│   ├── roles/
+│   │   ├── common/             # Base setup — updates, security, users
+│   │   │   └── tasks/main.yml
+│   │   ├── postgresql/         # PostgreSQL installation and replication
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/postgresql.conf.j2
+│   │   ├── redis/              # Redis and Sentinel setup
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/redis.conf.j2
+│   │   ├── nginx/              # Nginx reverse proxy
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/nginx.conf.j2
+│   │   ├── app/                # Application server
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/gunicorn.service.j2
+│   │   ├── celery/             # Celery worker
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/celery.service.j2
+│   │   ├── backup/             # Automated backups
+│   │   │   ├── tasks/main.yml
+│   │   │   └── templates/backup.sh.j2
+│   │   └── monitoring/         # Prometheus exporters
+│   │       └── tasks/main.yml
+│   └── group_vars/
+│       ├── all.yml             # Variables for all servers
+│       ├── database.yml        # PostgreSQL-specific variables
+│       └── web.yml             # Nginx and app-specific variables
+├── scripts/
+│   ├── health_check.py         # Verify all services are running
+│   └── deploy.sh               # Full deploy: Terraform + Ansible + health check
+└── docs/
+    ├── architecture.md         # System architecture diagram and explanation
+    ├── disaster-recovery.md    # How to restore from backups
+    └── adding-services.md      # How to add a new service to the infrastructure

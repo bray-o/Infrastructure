@@ -1,0 +1,15 @@
+# ============================================================
+# Citadelle — Monitoring Role
+# Prometheus node exporters on every server.
+# ============================================================
+
+- name: Install Prometheus node exporter
+  apt:
+    name: prometheus-node-exporter
+    state: present
+
+- name: Ensure node exporter is running
+  service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: yes

@@ -1,0 +1,15 @@
+#!/bin/bash
+# ============================================================
+# Citadelle — PostgreSQL Backup Script
+# ============================================================
+
+BACKUP_DIR="/backups/postgresql"
+DB_NAME="{{ postgresql_db_name }}"
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+pg_dump -Fc "$DB_NAME" > "$BACKUP_DIR/${DB_NAME}_${TIMESTAMP}.dump"
+
+# Keep only last 7 days of backups
+find "$BACKUP_DIR" -name "*.dump" -mtime +7 -delete
+
+echo "Backup completed: ${DB_NAME}_${TIMESTAMP}.dump"

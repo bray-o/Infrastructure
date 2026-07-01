@@ -1,0 +1,16 @@
+portero/
+├── README.md
+├── configs/
+│   ├── reverse-proxy.conf
+│   ├── load-balancer.conf
+│   ├── caching.conf
+│   ├── ssl-termination.conf
+│   ├── websocket.conf
+│   ├── rate-limiting.conf
+│   ├── gzip-compression.conf
+│   ├── security-headers.conf
+│   └── full-stack.conf
+└── docs/
+    ├── why-nginx.md              # The problems Nginx solves and when to use it
+    ├── common-mistakes.md        # Configuration errors I've made so you don't have to
+    └── debugging.md              # How to test, troubleshoot, and verify Nginx configs

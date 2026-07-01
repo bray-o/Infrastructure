@@ -1,0 +1,28 @@
+# ============================================================
+# Citadelle — Celery Role
+# Background task workers.
+# ============================================================
+
+- name: Install Celery
+  pip:
+    name:
+      - celery
+      - redis
+    virtualenv: /var/www/mwendasoft/venv
+
+- name: Configure Celery service
+  template:
+    src: celery.service.j2
+    dest: /etc/supervisor/conf.d/mwendasoft-celery.conf
+  notify: restart celery
+
+- name: Start Celery worker
+  supervisorctl:
+    name: mwendasoft-celery
+    state: started
+
+  handlers:
+    - name: restart celery
+      supervisorctl:
+        name: mwendasoft-celery
+        state: restarted

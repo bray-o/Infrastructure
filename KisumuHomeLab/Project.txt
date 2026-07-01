@@ -1,0 +1,17 @@
+## kisumu-home-lab
+
+### Project Report
+
+**What It Is**
+
+Kisumu Home Lab is complete documentation and automation scripts for building a home lab from discarded hardware. It's Brian's personal infrastructure — servers rescued from university dumpsters, networking equipment bought second-hand, storage arrays built from old laptop drives — documented and open-sourced so others can build their own.
+
+**What It Covers**
+
+Server provisioning with Ansible. Network configuration with subnets, VLANs, and a pfSense firewall. Storage setup with RAID arrays and NFS shares. Monitoring with Prometheus and Grafana. Application hosting with Docker and Docker Compose. Backup strategy with restic and off-site replication. Power management with UPS monitoring and graceful shutdown scripts.
+
+The documentation includes wiring diagrams, hardware compatibility notes, and a bill of materials with estimated costs. Every component was chosen because it was available, affordable, and reliable — not because it was new.
+
+**Why Brian Built It**
+
+I learned more from my home lab than from any course or certification. Building real infrastructure — with real constraints, real failures, and real consequences — teaches you things no tutorial can. I open-sourced my setup so others can learn the same way. You don't need new hardware. You need curiosity and a willingness to break things.

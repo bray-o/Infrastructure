@@ -1,0 +1,9 @@
+# ============================================================
+# Citadelle — Web Variables
+# ============================================================
+
+nginx_server_name: "mwendasoft.com www.mwendasoft.com api.mwendasoft.com"
+gunicorn_workers: 4
+redis_maxmemory: "512mb"
+redis_maxmemory_policy: "allkeys-lru"
+celery_concurrency: 4

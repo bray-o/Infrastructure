@@ -1,0 +1,190 @@
+Portero — The Goalkeeper for Modern Web Traffic
+
+A Project by Brian Ogolla Oduor
+
+---
+
+The Problem I See Every Time Something Goes Down
+
+I've been called at 2 AM because a website stopped working. Most of the time, the application itself was fine. The database was healthy. The code hadn't changed. What broke was the layer between the internet and the application — the part that decides who gets through, how fast, and where they go.
+
+That layer is usually Nginx. And Nginx usually breaks because someone configured it wrong.
+
+Here's what happens: a developer needs to deploy their application. They search for "Nginx reverse proxy config." They find a Stack Overflow answer from 2014. They copy and paste it. It works. They move on.
+
+Six months later, traffic doubles. The copied config didn't include rate limiting, so one aggressive user takes down the entire API. Or it didn't include proper timeout settings, so slow database queries tie up all the connections. Or it didn't pass the real client IP address to the backend, so every request looks like it came from the same machine and the fraud detection system blocks everything.
+
+The developer didn't do anything wrong. They just didn't know what they didn't know. Nginx documentation tells you what each directive does. It doesn't tell you why you need it. It doesn't tell you what happens if you leave it out. It doesn't tell you which settings matter at 2 AM when your site is down and you're reading logs through blurry eyes.
+
+I built Portero to fix that.
+
+---
+
+What Nginx Actually Does (Explained Simply)
+
+Imagine a restaurant. A really popular one.
+
+Customers walk in. A host stands at the front door. The host doesn't cook the food. The host doesn't take orders. The host does one thing: decides where everyone goes. Family of four? Table by the window. Couple on a date? Quiet corner. Large party? Back room. Someone being loud and rude? The host asks them to leave before they ruin dinner for everyone else.
+
+That host is Nginx.
+
+When someone visits a website, they don't talk directly to the application that runs it. They talk to Nginx first. Nginx decides: is this a normal request? Send it to the main application. Is this request for an image that hasn't changed in months? Serve it directly from cache — don't bother the application at all. Is this the same person making a thousand requests per second trying to crash the site? Block them.
+
+Nginx stands between the internet and your application, making these decisions thousands of times every second. It doesn't build your website. It protects it. It doesn't write your database. It makes sure your database doesn't get overwhelmed. It doesn't create your API. It makes sure your API stays fast when a million people use it at once.
+
+Without Nginx, every request goes straight to your application. Your application has to handle everything — checking who the user is, deciding where they should go, serving images, managing connections, encrypting traffic. When traffic spikes, your application buckles under all that extra work.
+
+With Nginx, your application only does what it was built to do. Nginx handles everything else — the routing, the protection, the encryption, the caching, the connection management. Your application stays fast because Nginx takes the hit for it.
+
+That's what every configuration in Portero does. Each file is a different strategy for the host at the front door.
+
+What It Is
+
+Portero is a collection of production-tested Nginx configurations. Not templates. Not snippets. Complete, working configuration files — each one fully documented with explanations of what every directive does, why it's there, and what happens if you change it or remove it.
+
+The name comes from Spanish. Portero means goalkeeper — the person who stands at the front line, deciding what gets through and what gets blocked. That's exactly what Nginx does. It stands between the internet and your applications, making split-second decisions thousands of times every second. A good goalkeeper rarely gets the glory, but without one, the whole team falls apart.
+
+---
+
+How It Works (Step by Step)
+
+Step 1: You pick your scenario.
+
+Are you routing traffic to a single backend application? Load balancing across multiple servers? Setting up WebSocket connections for real-time chat? Securing traffic with SSL? Each scenario has its own configuration file.
+
+Step 2: You read the explanation.
+
+Every configuration file starts with a block comment that explains what this setup does, when to use it, what traffic pattern it's designed for, and what you need to change for your own servers. The rest of the file is line-by-line documented — not just the directive name, but the reasoning behind it.
+
+Step 3: You customize the marked values.
+
+Domain names, server addresses, timeout durations — the parts you need to modify are clearly marked. Everything else is production-ready as-is.
+
+Step 4: You test and deploy.
+
+```bash
+nginx -t                     # Verify the configuration is valid
+sudo systemctl reload nginx   # Apply without dropping connections
+```
+
+Your site is now running behind a configuration that's been battle-tested in production, not copied from a forum post.
+
+---
+
+The Configurations Included
+
+File What It Does
+reverse-proxy.conf Routes traffic from one entry point to backend services, passing real client information
+load-balancer.conf Distributes requests across multiple servers with health checks and session persistence
+caching.conf Stores copies of frequently accessed content to reduce backend load and speed up responses
+ssl-termination.conf Handles HTTPS encryption at the proxy layer so backend servers stay simple
+websocket.conf Maintains persistent connections for real-time features — chat, notifications, live updates
+rate-limiting.conf Prevents abuse by limiting how many requests a single client can make in a time window
+gzip-compression.conf Compresses responses before sending them, saving bandwidth on slow connections
+security-headers.conf Adds HTTP headers that protect against XSS, clickjacking, MIME sniffing, and other attacks
+full-stack.conf Combines all of the above into one complete, production-ready configuration
+
+---
+
+Tools
+
+Tool What It's For
+Nginx The web server and reverse proxy. All configurations target recent stable versions.
+Markdown Documentation format. Every config and every doc file is readable in any text editor.
+OpenSSL For generating SSL certificates in examples and testing configurations.
+
+---
+
+The Project Structure
+
+```
+portero/
+├── README.md
+├── configs/
+│   ├── reverse-proxy.conf
+│   ├── load-balancer.conf
+│   ├── caching.conf
+│   ├── ssl-termination.conf
+│   ├── websocket.conf
+│   ├── rate-limiting.conf
+│   ├── gzip-compression.conf
+│   ├── security-headers.conf
+│   └── full-stack.conf
+└── docs/
+    ├── why-nginx.md              # The problems Nginx solves and when to use it
+    ├── common-mistakes.md        # Configuration errors I've made so you don't have to
+    └── debugging.md              # How to test, troubleshoot, and verify Nginx configs
+```
+
+---
+
+Simple Example — Reverse Proxy
+
+Here's what one configuration looks like. This routes traffic from a domain to a backend application running on port 3000:
+
+```nginx
+# ============================================================
+# Portero — Reverse Proxy Configuration
+# Routes requests from example.com to a backend on port 3000.
+# 
+# Use this when:
+# - You have a backend app (Node.js, Python, Go) on a port
+# - You want Nginx to handle client connections
+# - You need your backend to see real client IPs
+# ============================================================
+
+server {
+    listen 80;
+    server_name example.com;  # ← CHANGE THIS to your domain
+
+    location / {
+        # Forward all requests to the backend application
+        proxy_pass http://localhost:3000;  # ← CHANGE THIS to your backend
+        
+        # Without these headers, your backend sees every request
+        # as coming from 127.0.0.1 — useless for logging and security
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        
+        # Don't let slow backends exhaust all connections
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 10s;
+        
+        # Increase buffer for large responses
+        proxy_buffer_size 128k;
+        proxy_buffers 4 256k;
+    }
+}
+```
+
+Every directive has a comment explaining why it's there. The proxy_set_header lines aren't optional decorations — without them, your application logs show every request coming from 127.0.0.1, making it impossible to trace issues or detect attacks. The timeout settings prevent a slow backend from consuming all available connections. These are things you learn the hard way at 2 AM. Portero saves you from that.
+
+---
+
+Why I Named It Portero
+
+The name comes from Spanish. Portero means goalkeeper — the person who stands at the front line, deciding what gets through and what gets blocked.
+
+Nginx does exactly that. It directs requests to the right backend servers. It protects applications from being overwhelmed. It blocks abusive traffic through rate limiting. It handles SSL encryption before requests reach your services. It manages WebSocket connections and caching. It stands between the internet and your systems, making split-second decisions thousands of times every second.
+
+Just like a goalkeeper protects the goal, Portero protects and guides your traffic.
+
+A good goalkeeper rarely gets the glory. The striker scores the goals. The midfielder gets the applause. The goalkeeper just does the job — reliably, quietly, every single time. When everything works, nobody notices the goalkeeper. When the goalkeeper isn't there, the whole team falls apart.
+
+That's Nginx in every production system I've ever built.
+
+---
+
+Why This Matters to Me
+
+I've configured Nginx at 2 AM more times than I can count. I've made every mistake in these configuration files. Wrong timeouts that caused cascading failures. Missing headers that broke authentication. Load balancing that sent traffic to dead servers because I forgot health checks. Rate limiting that was too aggressive and blocked legitimate users. Rate limiting that was too lenient and let abuse through.
+
+Each mistake taught me something. But for years, that knowledge lived only in my head. If I wasn't the one configuring Nginx, the lessons I'd learned didn't help anyone.
+
+Portero is how I get that knowledge out of my head. It's the configurations I actually use in production, documented the way I wish they were documented when I was learning. Not "here's a config, good luck" — but "here's what this does, here's why it matters, here's what happens if you get it wrong, and here's exactly what to change for your own setup."
+
+The name says what it is: a playbook. Like a football team's playbook — a collection of proven strategies you can run when you need them. Not theory. Not documentation. Battle-tested configurations that work in production.
+
+---

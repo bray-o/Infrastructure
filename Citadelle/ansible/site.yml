@@ -1,0 +1,53 @@
+# ============================================================
+# Citadelle — Main Playbook
+# Runs all roles against all servers.
+# Usage: ansible-playbook -i inventory/hosts.yml site.yml
+# ============================================================
+
+- name: Configure all servers with common setup
+  hosts: all
+  become: yes
+  roles:
+    - common
+
+- name: Configure PostgreSQL primary and replicas
+  hosts: database
+  become: yes
+  roles:
+    - postgresql
+
+- name: Configure Redis with Sentinel
+  hosts: redis
+  become: yes
+  roles:
+    - redis
+
+- name: Configure Nginx reverse proxy
+  hosts: web
+  become: yes
+  roles:
+    - nginx
+
+- name: Deploy application servers
+  hosts: app
+  become: yes
+  roles:
+    - app
+
+- name: Configure Celery workers
+  hosts: worker
+  become: yes
+  roles:
+    - celery
+
+- name: Configure automated backups
+  hosts: database
+  become: yes
+  roles:
+    - backup
+
+- name: Install monitoring agents
+  hosts: all
+  become: yes
+  roles:
+    - monitoring
